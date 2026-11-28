@@ -39,7 +39,7 @@
         <div class="pill-row" id="compat-badges" aria-live="polite">
           <span class="pill" id="badge-serial">Checking Web Serial...</span>
           <span class="pill" id="badge-usb">Checking WebUSB OTG...</span>
-          <span class="pill pill-accent">Firmware v1.2.0 Ready</span>
+          <span class="pill pill-accent">Firmware v1.2.1 Ready</span>
         </div>
       </div>
       <dl class="spec-grid">
@@ -80,7 +80,7 @@
             <label class="radio-card">
               <input type="radio" name="fwSource" value="official" checked>
               <span>
-                <strong>Official Mini Pi-hole v1.2.0</strong>
+                <strong>Official Mini Pi-hole v1.2.1</strong>
                 <small>Bootloader + Partitions + NVS Wi-Fi Setup + Web OTA (<code>/update</code>)</small>
               </span>
             </label>
@@ -257,7 +257,7 @@
           <div class="btn-row">
             <a id="link-esp-dash" class="btn-primary btn-link" href="http://192.168.1.53/" target="_blank" rel="noopener noreferrer">Open Pi-hole Dashboard</a>
             <a id="link-esp-ota" class="btn-secondary btn-link" href="http://192.168.1.53/update" target="_blank" rel="noopener noreferrer">Open /update OTA Page</a>
-            <a class="btn-secondary btn-link" href="/firmware/MiniPiHole_ESP32C3.ino.bin" download="MiniPiHole_ESP32C3_v1.2.0.bin">Download OTA .bin</a>
+            <a class="btn-secondary btn-link" href="/firmware/MiniPiHole_ESP32C3.ino.bin" download="MiniPiHole_ESP32C3_v1.2.1.bin">Download OTA .bin</a>
           </div>
         </form>
 
@@ -266,7 +266,7 @@
             <span>CLI / Script OTA Upload Command</span>
             <button type="button" id="btn-copy-curl" class="btn-secondary btn-compact">Copy</button>
           </div>
-          <pre tabindex="0"><code id="curl-cmd">curl -F "firmware=@MiniPiHole_ESP32C3_v1.2.0.bin" http://192.168.1.53/update</code></pre>
+          <pre tabindex="0"><code id="curl-cmd">curl -F "firmware=@MiniPiHole_ESP32C3_v1.2.1.bin" http://192.168.1.53/update</code></pre>
         </div>
       </section>
 

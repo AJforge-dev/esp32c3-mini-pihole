@@ -1,5 +1,4 @@
 #include "MiniPiHole.h"
-#include <DNSServer.h>
 
 // ===================== DEFAULTS =====================
 // Optional hardcoded fallback; leave empty to configure via USB Serial,
@@ -66,7 +65,6 @@ static const size_t BLOCKLIST_SIZE = sizeof(BLOCKLIST) / sizeof(BLOCKLIST[0]);
 static WiFiUDP dnsServer;
 static WiFiUDP upstreamSock;
 static WebServer web(80);
-static DNSServer captiveDns;
 static Preferences prefs;
 
 struct Pending {
@@ -265,7 +263,7 @@ static void saveWiFiConfig(const String& ssid, const String& pass, bool useStati
 
 // ===================== DNS HANDLING =====================
 
-static void replyBlocked(IPAddress ip, uint16_t port, int qEnd, uint16_t qtype) {
+static void replyWithIP(IPAddress ip, uint16_t port, int qEnd, uint16_t qtype, IPAddress ansIp) {
   buf[2] = 0x81;
   buf[3] = 0x80;
   buf[6] = 0;
@@ -280,7 +278,7 @@ static void replyBlocked(IPAddress ip, uint16_t port, int qEnd, uint16_t qtype) 
       0x00, 0x01,
       0x00, 0x00, 0x00, 0x3C,
       0x00, 0x04,
-      0, 0, 0, 0
+      ansIp[0], ansIp[1], ansIp[2], ansIp[3]
     };
     memcpy(buf + len, ans, sizeof(ans));
     len += sizeof(ans);
@@ -328,7 +326,7 @@ static void handleClientPacket() {
 
   if (buf[2] & 0x80) return;
   if (((buf[2] >> 3) & 0x0F) != 0) {
-    forwardToUpstream(cip, cport, len);
+    if (!apModeActive) forwardToUpstream(cip, cport, len);
     return;
   }
 
@@ -336,7 +334,12 @@ static void handleClientPacket() {
   uint16_t qtype;
   int qEnd = parseQuestion(buf, len, name, qtype);
   if (qEnd < 0) {
-    forwardToUpstream(cip, cport, len);
+    if (!apModeActive) forwardToUpstream(cip, cport, len);
+    return;
+  }
+
+  if (apModeActive) {
+    replyWithIP(cip, cport, qEnd, qtype, WiFi.softAPIP());
     return;
   }
 
@@ -346,7 +349,7 @@ static void handleClientPacket() {
 
   if (block) {
     blockedQueries++;
-    replyBlocked(cip, cport, qEnd, qtype);
+    replyWithIP(cip, cport, qEnd, qtype, IPAddress(0, 0, 0, 0));
   } else {
     forwardToUpstream(cip, cport, len);
   }
@@ -381,7 +384,8 @@ static void startSetupAP() {
   WiFi.mode(WIFI_AP);
   WiFi.softAP(SETUP_AP_SSID);
   IPAddress apIP = WiFi.softAPIP();
-  captiveDns.start(53, "*", apIP);
+  dnsServer.stop();
+  dnsServer.begin(DNS_PORT);
   Serial.print(F("[AP] Setup portal active: SSID="));
   Serial.print(SETUP_AP_SSID);
   Serial.print(F(" IP="));
@@ -395,7 +399,6 @@ static bool connectWiFi() {
   }
 
   apModeActive = false;
-  captiveDns.stop();
   WiFi.mode(WIFI_STA);
   WiFi.setSleep(false);
 
@@ -805,7 +808,7 @@ void miniPiHoleLoop() {
   pollSerial();
 
   if (apModeActive) {
-    captiveDns.processNextRequest();
+    handleClientPacket();
     web.handleClient();
     return;
   }

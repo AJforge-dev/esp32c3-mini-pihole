@@ -153,8 +153,8 @@ els.flashForm.addEventListener("submit", async (e) => {
 
     const fileArray = [];
     if (fwSource === "official") {
-      setFlashStatus("Downloading Mini Pi-hole v1.2.0 binaries...", 8);
-      log("Fetching official ESP32-C3 Mini Pi-hole v1.2.0 binaries...");
+      setFlashStatus("Downloading Mini Pi-hole v1.2.1 binaries...", 8);
+      log("Fetching official ESP32-C3 Mini Pi-hole v1.2.1 binaries...");
       for (const f of OFFICIAL_FILES) {
         const data = await fetchBinaryString(f.url);
         fileArray.push({ data, address: f.address });
@@ -390,7 +390,7 @@ function syncOtaLinks() {
   const ip = els.espIp.value.trim() || "192.168.1.53";
   els.linkEspDash.href = `http://${ip}/`;
   els.linkEspOta.href = `http://${ip}/update`;
-  els.curlCmd.textContent = `curl -F "firmware=@MiniPiHole_ESP32C3_v1.2.0.bin" http://${ip}/update`;
+  els.curlCmd.textContent = `curl -F "firmware=@MiniPiHole_ESP32C3_v1.2.1.bin" http://${ip}/update`;
 }
 
 els.espIp.addEventListener("input", syncOtaLinks);

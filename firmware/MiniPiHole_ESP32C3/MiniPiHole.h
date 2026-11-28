@@ -7,7 +7,7 @@
 #include <Preferences.h>
 #include <Update.h>
 
-#define FW_VERSION "1.2.0"
+#define FW_VERSION "1.2.1"
 
 void miniPiHoleSetup();
 void miniPiHoleLoop();
