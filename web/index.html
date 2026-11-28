@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <title>ESP32-C3 Mini Pi-hole — USB OTG Flasher &amp; OTA Manager</title>
+  <meta name="description" content="Flash, provision over USB OTG / USB CDC Serial, and manage OTA updates for the ESP32-C3 SuperMini DNS Ad Blocker directly from your browser.">
+  <link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <div class="brand">
+        <span class="brand-badge" aria-hidden="true">DNS</span>
+        <div>
+          <h1>ESP32-C3 Mini Pi-hole</h1>
+          <p class="subtitle">USB OTG Web Flasher, Serial Provisioner &amp; OTA Studio</p>
+        </div>
+      </div>
+      <nav aria-label="Primary navigation" class="top-nav">
+        <a href="#flasher">OTG Flasher</a>
+        <a href="#serial-config">USB Modem Config</a>
+        <a href="#ota">Wi-Fi OTA</a>
+        <a href="#guide">Router Setup</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container main-stack">
+    <section class="hero card" aria-labelledby="hero-heading">
+      <div class="hero-copy">
+        <h2 id="hero-heading">Turn a $2 ESP32-C3 SuperMini into a Network-Wide Ad Blocker</h2>
+        <p>
+          Plug your ESP32-C3 into your laptop or Android phone (USB OTG) to flash prebuilt firmware,
+          push custom <code>.bin</code> builds, or configure Wi-Fi &amp; static IP over the USB CDC
+          modem port — zero Arduino IDE required.
+        </p>
+        <div class="pill-row" id="compat-badges" aria-live="polite">
+          <span class="pill" id="badge-serial">Checking Web Serial...</span>
+          <span class="pill" id="badge-usb">Checking WebUSB OTG...</span>
+          <span class="pill pill-accent">Firmware v1.2.0 Ready</span>
+        </div>
+      </div>
+      <dl class="spec-grid">
+        <div class="spec-item">
+          <dt>DNS Port</dt>
+          <dd>UDP 53</dd>
+        </div>
+        <div class="spec-item">
+          <dt>Blocked Reply</dt>
+          <dd><code>0.0.0.0</code></dd>
+        </div>
+        <div class="spec-item">
+          <dt>Starter Rules</dt>
+          <dd>38+ Domains</dd>
+        </div>
+        <div class="spec-item">
+          <dt>Updates</dt>
+          <dd>USB OTG + OTA</dd>
+        </div>
+      </dl>
+    </section>
+
+    <div class="two-col">
+      <!-- 1. USB / OTG WEB FLASHER -->
+      <section id="flasher" class="card" aria-labelledby="flasher-heading">
+        <div class="card-head">
+          <h2 id="flasher-heading">1. USB / OTG Firmware Flasher</h2>
+          <span class="tag">esptool-js</span>
+        </div>
+        <p class="muted">
+          Connect your ESP32-C3 SuperMini via USB-C or an Android USB OTG adapter. If auto-reset fails,
+          hold <strong>BOOT</strong>, tap <strong>RST</strong>, then release <strong>BOOT</strong>.
+        </p>
+
+        <form id="flash-form" class="form-stack">
+          <fieldset class="radio-group">
+            <legend>Firmware source</legend>
+            <label class="radio-card">
+              <input type="radio" name="fwSource" value="official" checked>
+              <span>
+                <strong>Official Mini Pi-hole v1.2.0</strong>
+                <small>Bootloader + Partitions + NVS Wi-Fi Setup + Web OTA (<code>/update</code>)</small>
+              </span>
+            </label>
+            <label class="radio-card">
+              <input type="radio" name="fwSource" value="custom">
+              <span>
+                <strong>Custom Local <code>.bin</code> Upload (OTG)</strong>
+                <small>Flash any compiled ESP32-C3 app or merged factory binary</small>
+              </span>
+            </label>
+          </fieldset>
+
+          <div id="custom-bin-fields" class="sub-panel" hidden>
+            <div class="field">
+              <label for="custom-bin-file">Select <code>.bin</code> firmware file</label>
+              <input type="file" id="custom-bin-file" name="customBin" accept=".bin">
+            </div>
+            <div class="field">
+              <label for="custom-offset">Flash Offset</label>
+              <select id="custom-offset" name="customOffset">
+                <option value="0x10000">0x10000 — App Binary Only (*.ino.bin)</option>
+                <option value="0x0">0x0 — Full Merged Binary (*.merged.bin)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="inline-fields">
+            <div class="field">
+              <label for="flash-baud">Upload Baud Rate</label>
+              <select id="flash-baud" name="flashBaud">
+                <option value="460800" selected>460800 bps (Fast &amp; Stable)</option>
+                <option value="921600">921600 bps (Max Speed)</option>
+                <option value="115200">115200 bps (Safe Fallback)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="transport-mode">USB Driver Mode</label>
+              <select id="transport-mode" name="transportMode">
+                <option value="auto" selected>Auto (Native Serial or WebUSB OTG)</option>
+                <option value="serial">Native Web Serial (Desktop Chrome/Edge)</option>
+                <option value="webusb">WebUSB CDC-ACM Polyfill (Android OTG)</option>
+              </select>
+            </div>
+          </div>
+
+          <label class="checkbox-row">
+            <input type="checkbox" id="erase-all" name="eraseAll">
+            <span>Erase entire flash before writing (clears saved Wi-Fi credentials)</span>
+          </label>
+
+          <div class="btn-row">
+            <button type="submit" id="btn-flash" class="btn-primary">Connect &amp; Flash via USB / OTG</button>
+          </div>
+        </form>
+
+        <div class="progress-block">
+          <div class="progress-meta">
+            <label for="flash-progress">Flash Progress</label>
+            <span id="flash-status" role="status" aria-live="polite">Idle</span>
+          </div>
+          <progress id="flash-progress" value="0" max="100"></progress>
+        </div>
+      </section>
+
+      <!-- 2. USB MODEM / CDC SERIAL PROVISIONING -->
+      <section id="serial-config" class="card" aria-labelledby="serial-heading">
+        <div class="card-head">
+          <h2 id="serial-heading">2. USB Modem / CDC Provisioner</h2>
+          <span class="tag" id="serial-conn-tag">Disconnected</span>
+        </div>
+        <p class="muted">
+          Configure Wi-Fi, static IP, and upstream DNS directly over the ESP32-C3 USB CDC serial port
+          without editing C++ code or recompiling.
+        </p>
+
+        <div class="btn-row">
+          <button type="button" id="btn-serial-connect" class="btn-primary">Connect USB Serial (115200)</button>
+          <button type="button" id="btn-serial-info" class="btn-secondary" disabled>Read Device Info</button>
+          <button type="button" id="btn-serial-disconnect" class="btn-secondary" disabled>Disconnect</button>
+        </div>
+
+        <div id="live-device-card" class="device-stats" aria-live="polite" hidden>
+          <div><span class="stat-label">IP Address</span><strong id="dev-ip">—</strong></div>
+          <div><span class="stat-label">Wi-Fi</span><strong id="dev-wifi">—</strong></div>
+          <div><span class="stat-label">Queries / Blocked</span><strong id="dev-counts">0 / 0</strong></div>
+          <div><span class="stat-label">Status</span><strong id="dev-paused">—</strong></div>
+        </div>
+
+        <form id="wifi-form" class="form-stack">
+          <div class="inline-fields">
+            <div class="field">
+              <label for="wifi-ssid">Wi-Fi Name (SSID) <span aria-hidden="true">*</span></label>
+              <input type="text" id="wifi-ssid" name="ssid" required autocorrect="off" autocapitalize="none" spellcheck="false" placeholder="MyHomeWiFi">
+            </div>
+            <div class="field">
+              <label for="wifi-pass">Wi-Fi Password</label>
+              <div class="pass-wrap">
+                <input type="password" id="wifi-pass" name="pass" autocomplete="off" placeholder="Optional for open Wi-Fi">
+                <button type="button" id="toggle-pass" class="btn-icon" aria-pressed="false" aria-label="Show password">Show</button>
+              </div>
+            </div>
+          </div>
+
+          <label class="checkbox-row">
+            <input type="checkbox" id="use-static" name="useStatic" checked>
+            <span>Use Static IP (recommended so your router DNS stays fixed)</span>
+          </label>
+
+          <div id="static-ip-fields" class="inline-fields">
+            <div class="field">
+              <label for="static-ip">ESP32 Static IP</label>
+              <input type="text" id="static-ip" name="ip" value="192.168.1.53" autocorrect="off" spellcheck="false">
+            </div>
+            <div class="field">
+              <label for="static-gw">Router Gateway</label>
+              <input type="text" id="static-gw" name="gw" value="192.168.1.1" autocorrect="off" spellcheck="false">
+            </div>
+            <div class="field">
+              <label for="static-sn">Subnet Mask</label>
+              <input type="text" id="static-sn" name="sn" value="255.255.255.0" autocorrect="off" spellcheck="false">
+            </div>
+            <div class="field">
+              <label for="upstream-dns">Upstream DNS</label>
+              <input type="text" id="upstream-dns" name="dns" list="dns-presets" value="1.1.1.1" autocorrect="off" spellcheck="false">
+              <datalist id="dns-presets">
+                <option value="1.1.1.1">Cloudflare (1.1.1.1)</option>
+                <option value="8.8.8.8">Google (8.8.8.8)</option>
+                <option value="9.9.9.9">Quad9 (9.9.9.9)</option>
+              </datalist>
+            </div>
+          </div>
+
+          <div class="btn-row">
+            <button type="submit" id="btn-save-wifi" class="btn-primary" disabled>Save Wi-Fi to ESP32 NVS</button>
+            <button type="button" id="btn-pause" class="btn-secondary" disabled>Pause 5m</button>
+            <button type="button" id="btn-resume" class="btn-secondary" disabled>Resume</button>
+            <button type="button" id="btn-reboot" class="btn-secondary" disabled>Reboot</button>
+          </div>
+        </form>
+      </section>
+    </div>
+
+    <!-- SERIAL / FLASHER TERMINAL -->
+    <section class="card" aria-labelledby="console-heading">
+      <div class="card-head">
+        <h2 id="console-heading">USB Serial &amp; Flasher Console</h2>
+        <button type="button" id="btn-clear-log" class="btn-secondary btn-compact">Clear Log</button>
+      </div>
+      <pre id="terminal-log" class="terminal" role="log" aria-live="polite" tabindex="0">Ready. Connect your ESP32-C3 SuperMini to begin.</pre>
+      <form id="serial-cmd-form" class="cmd-row">
+        <label for="serial-cmd-input" class="visually-hidden">Send serial command</label>
+        <input type="text" id="serial-cmd-input" placeholder="Send command (e.g. INFO, PING, ADD_BLOCK ads.example.com)" autocorrect="off" autocapitalize="none" spellcheck="false" disabled>
+        <button type="submit" id="btn-send-cmd" class="btn-secondary" disabled>Send</button>
+      </form>
+    </section>
+
+    <div class="two-col">
+      <!-- 3. WI-FI OTA & LOCAL DASHBOARD -->
+      <section id="ota" class="card" aria-labelledby="ota-heading">
+        <div class="card-head">
+          <h2 id="ota-heading">3. Local Wi-Fi OTA &amp; Dashboard</h2>
+          <span class="tag">Port 80</span>
+        </div>
+        <p class="muted">
+          Once your ESP32-C3 is on Wi-Fi, upload future <code>.bin</code> firmware updates Over-The-Air
+          or inspect blocked DNS queries on the local dashboard.
+        </p>
+
+        <form id="ota-ip-form" class="form-stack">
+          <div class="field">
+            <label for="esp-ip">ESP32-C3 Local IP Address</label>
+            <input type="text" id="esp-ip" name="espIp" value="192.168.1.53" autocorrect="off" spellcheck="false">
+          </div>
+          <div class="btn-row">
+            <a id="link-esp-dash" class="btn-primary btn-link" href="http://192.168.1.53/" target="_blank" rel="noopener noreferrer">Open Pi-hole Dashboard</a>
+            <a id="link-esp-ota" class="btn-secondary btn-link" href="http://192.168.1.53/update" target="_blank" rel="noopener noreferrer">Open /update OTA Page</a>
+            <a class="btn-secondary btn-link" href="/firmware/MiniPiHole_ESP32C3.ino.bin" download="MiniPiHole_ESP32C3_v1.2.0.bin">Download OTA .bin</a>
+          </div>
+        </form>
+
+        <div class="code-box">
+          <div class="code-box-head">
+            <span>CLI / Script OTA Upload Command</span>
+            <button type="button" id="btn-copy-curl" class="btn-secondary btn-compact">Copy</button>
+          </div>
+          <pre tabindex="0"><code id="curl-cmd">curl -F "firmware=@MiniPiHole_ESP32C3_v1.2.0.bin" http://192.168.1.53/update</code></pre>
+        </div>
+      </section>
+
+      <!-- 4. ROUTER & MOBILE SETUP GUIDE -->
+      <section id="guide" class="card" aria-labelledby="guide-heading">
+        <div class="card-head">
+          <h2 id="guide-heading">4. Network &amp; OTG Setup Guide</h2>
+          <span class="tag">Quickstart</span>
+        </div>
+
+        <section aria-label="Frequently asked questions" class="faq-list">
+          <details name="setup-faq" open>
+            <summary>Step 1: Flash &amp; Provision via USB / OTG</summary>
+            <p>
+              Click <strong>Connect &amp; Flash via USB / OTG</strong> above to flash the ESP32-C3 SuperMini.
+              After flashing completes, click <strong>Connect USB Serial</strong>, enter your Wi-Fi SSID/password,
+              and save to NVS flash. No code editing required.
+            </p>
+          </details>
+          <details name="setup-faq">
+            <summary>Step 2: Point Router or Phone DNS to ESP32-C3</summary>
+            <p>
+              Set your router's DHCP Primary DNS (or your phone/laptop Wi-Fi DNS) to your ESP32-C3 IP
+              (default <code>192.168.1.53</code>). Leave Secondary DNS blank so ads don't bypass the filter.
+            </p>
+          </details>
+          <details name="setup-faq">
+            <summary>Step 3: Fallback Setup AP Mode</summary>
+            <p>
+              If Wi-Fi credentials are empty or unreachable, the ESP32-C3 automatically creates a setup
+              hotspot named <code>MiniPiHole-Setup</code>. Connect to it and open <code>http://192.168.4.1</code>.
+            </p>
+          </details>
+          <details name="setup-faq">
+            <summary>Starter Blocklist (38 Built-in + Custom NVS Rules)</summary>
+            <p>
+              Blocks <code>doubleclick.net</code>, <code>googlesyndication.com</code>, <code>googleadservices.com</code>,
+              <code>google-analytics.com</code>, <code>taboola.com</code>, <code>outbrain.com</code>,
+              <code>amazon-adsystem.com</code>, <code>ads.tiktok.com</code>, <code>applovin.com</code>, and 29 more
+              — plus any custom domains added via the dashboard or USB Serial.
+            </p>
+          </details>
+        </section>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>ESP32-C3 Mini Pi-hole · Open Source Hardware &amp; Firmware</span>
+      <a href="https://github.com/AJforge-dev/esp32c3-mini-pihole" target="_blank" rel="noopener noreferrer">View on GitHub</a>
+    </div>
+  </footer>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
