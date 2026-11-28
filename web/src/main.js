@@ -206,9 +206,15 @@ els.flashForm.addEventListener("submit", async (e) => {
     });
 
     setFlashStatus("Resetting ESP32-C3...", 99);
-    await esploader.after("hard_reset", true);
-    setFlashStatus("Flash complete! Connect USB Serial below to set Wi-Fi.", 100);
-    log("Flash complete! Device reset.");
+    try {
+      await esploader.after("hard_reset", false);
+      await transport.setDTR(false);
+      await transport.setRTS(true);
+      await transport.sleep(120);
+      await transport.setRTS(false);
+    } catch {}
+    setFlashStatus("Flash complete! Tap RST if needed, then connect USB Serial below.", 100);
+    log("Flash complete! Device reset. (If Serial shows no reply, tap the RST button on the board once.)");
   } catch (err) {
     const msg = err?.message || String(err);
     setFlashStatus(`Error: ${msg}`, 0);
@@ -317,12 +323,21 @@ els.btnSerialConnect.addEventListener("click", async () => {
   try {
     const port = await requestEspPort();
     await port.open({ baudRate: 115200 });
+    try {
+      await port.setSignals({ dataTerminalReady: true, requestToSend: false });
+    } catch {}
     activePort = port;
     serialWriter = port.writable.getWriter();
     updateSerialButtons(true);
     log("USB CDC Serial connected at 115200 baud.");
     startSerialReadLoop(port);
+    const prevTextLen = els.terminalLog.textContent.length;
     await sendSerialLine("INFO");
+    setTimeout(() => {
+      if (activePort === port && !els.terminalLog.textContent.slice(prevTextLen).includes("[ESP]")) {
+        log("Tip: No [ESP] reply yet. Tap the RST button on the ESP32-C3 once (or make sure you flashed v1.2.0 first).");
+      }
+    }, 2000);
   } catch (err) {
     log(`Serial connect failed: ${err.message || err}`);
   }

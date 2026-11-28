@@ -185,18 +185,18 @@
           </div>
 
           <label class="checkbox-row">
-            <input type="checkbox" id="use-static" name="useStatic" checked>
-            <span>Use Static IP (recommended so your router DNS stays fixed)</span>
+            <input type="checkbox" id="use-static" name="useStatic">
+            <span>Use Static IP (leave unchecked for automatic DHCP on hotspots)</span>
           </label>
 
-          <div id="static-ip-fields" class="inline-fields">
+          <div id="static-ip-fields" class="inline-fields" hidden>
             <div class="field">
-              <label for="static-ip">ESP32 Static IP</label>
-              <input type="text" id="static-ip" name="ip" value="192.168.1.53" autocorrect="off" spellcheck="false">
+              <label for="static-ip">ESP32 Static IP (same subnet as Gateway)</label>
+              <input type="text" id="static-ip" name="ip" value="192.168.137.53" autocorrect="off" spellcheck="false">
             </div>
             <div class="field">
-              <label for="static-gw">Router Gateway</label>
-              <input type="text" id="static-gw" name="gw" value="192.168.1.1" autocorrect="off" spellcheck="false">
+              <label for="static-gw">Router / Hotspot Gateway</label>
+              <input type="text" id="static-gw" name="gw" value="192.168.137.1" autocorrect="off" spellcheck="false">
             </div>
             <div class="field">
               <label for="static-sn">Subnet Mask</label>
